@@ -70,16 +70,7 @@ jobs:
               }
           }
           EOF
-
-      - name: Patch setTheme name clash
-        working-directory: MyHome-Android
-        run: |
-          grep -rl "setTheme(" app/src/main/java/com/myhome/app/ | while read f; do
-            sed -i 's/\bsetTheme(/applyTheme(/g' "$f"
-            echo "Patched: $f"
-          done
-          grep -rn "applyTheme(" app/src/main/java/com/myhome/app/ || true
-
+          
       - name: Build release APK
         shell: bash
         working-directory: MyHome-Android
