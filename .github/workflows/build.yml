@@ -32,9 +32,41 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Cache Gradle modules
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-modules-${{ hashFiles('MyHome-Android/**/*.gradle*', 'MyHome-Android/**/libs.versions.toml') }}
+          restore-keys: |
+            gradle-modules-
+
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle << 'EOF'
+          allprojects {
+              repositories {
+                  maven {
+                      url "https://maven-central.storage-download.googleapis.com/maven2/"
+                  }
+              }
+          }
+          settingsEvaluated { settings ->
+              settings.pluginManagement {
+                  repositories {
+                      maven {
+                          url "https://maven-central.storage-download.googleapis.com/maven2/"
+                      }
+                  }
+              }
+          }
+          EOF
+
       - name: Build release APK
         shell: bash
         working-directory: MyHome-Android
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000"
         run: |
           set -o pipefail
           gradle --no-daemon assembleRelease 2>&1 | tee build.log | tail -n 80
