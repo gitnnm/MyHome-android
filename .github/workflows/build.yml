@@ -15,6 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unzip project
+        run: |
+          ls -la
+          unzip -q MyHome-Android.zip -d extracted
+          find extracted -maxdepth 3 -name "settings.gradle*"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,14 +36,14 @@ jobs:
 
       - name: Build release APK
         shell: bash
+        working-directory: extracted/MyHome-Android/MyHome-Android
         run: |
           set -o pipefail
           gradle --no-daemon assembleRelease 2>&1 | tee build.log | tail -n 80
 
       - name: Rename APK
         run: |
-          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n1)
-          echo "Found: $APK"
+          APK=$(find extracted/MyHome-Android/MyHome-Android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n1)
           cp "$APK" MyHome.apk
           ls -lh MyHome.apk
 
@@ -52,7 +58,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: build.log
+          path: extracted/MyHome-Android/MyHome-Android/build.log
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
