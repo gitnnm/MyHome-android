@@ -17,9 +17,14 @@ jobs:
 
       - name: Unzip project
         run: |
+          echo "=== Files in repo root ==="
           ls -la
-          unzip -q MyHome-Android.zip -d extracted
-          find extracted -maxdepth 3 -name "settings.gradle*"
+          echo "=== Unzipping ==="
+          ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n1)
+          echo "Found zip: $ZIP"
+          unzip -q "$ZIP" -d extracted
+          echo "=== Gradle settings found ==="
+          find extracted -name "settings.gradle*" -o -name "build.gradle*"
 
       - uses: actions/setup-java@v4
         with:
@@ -34,16 +39,25 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Detect project dir
+        id: detect
+        run: |
+          SETTINGS=$(find extracted -name "settings.gradle.kts" -o -name "settings.gradle" | head -n1)
+          DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$DIR"
+          echo "PROJECT_DIR=$DIR" >> $GITHUB_ENV
+
       - name: Build release APK
         shell: bash
-        working-directory: extracted/MyHome-Android/MyHome-Android
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
           set -o pipefail
           gradle --no-daemon assembleRelease 2>&1 | tee build.log | tail -n 80
 
       - name: Rename APK
         run: |
-          APK=$(find extracted/MyHome-Android/MyHome-Android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n1)
+          APK=$(find "${{ env.PROJECT_DIR }}/app/build/outputs/apk/release" -maxdepth 1 -name '*.apk' | head -n1)
+          echo "APK: $APK"
           cp "$APK" MyHome.apk
           ls -lh MyHome.apk
 
@@ -58,7 +72,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: extracted/MyHome-Android/MyHome-Android/build.log
+          path: ${{ env.PROJECT_DIR }}/build.log
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
