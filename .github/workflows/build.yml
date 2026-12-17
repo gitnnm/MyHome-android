@@ -1,3 +1,25 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
@@ -18,9 +40,21 @@
           cp MyHome-Android/MyHome-Android/app/build/outputs/apk/release/app-release.apk MyHome.apk
           ls -lh MyHome.apk
 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyHome-apk
+          path: MyHome.apk
+
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
           path: MyHome-Android/MyHome-Android/build.log
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: MyHome.apk
